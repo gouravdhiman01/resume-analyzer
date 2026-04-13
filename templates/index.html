@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Resume Analyzer — AI Job Matching</title>
+<style>
+  :root{
+    --bg:#0d0f14;--card:#161b24;--card2:#1c2333;--border:#2a3347;
+    --accent:#7c6aff;--accent2:#06d6a0;--accent3:#ff6b9d;
+    --text:#e8eaf0;--muted:#8892a4;--warn:#ffb347;
+    --red:#ff4d6d;--green:#06d6a0;
+    --font:'Segoe UI',system-ui,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:var(--font);min-height:100vh}
+
+  /* ── header ── */
+  header{
+    padding:24px 32px 20px;
+    border-bottom:1px solid var(--border);
+    display:flex;align-items:center;gap:14px;
+    background:linear-gradient(135deg,#0d0f14 0%,#131824 100%);
+  }
+  header .logo{
+    width:40px;height:40px;border-radius:10px;
+    background:linear-gradient(135deg,var(--accent),var(--accent3));
+    display:flex;align-items:center;justify-content:center;font-size:20px;
+  }
+  header h1{font-size:1.4rem;font-weight:700;letter-spacing:-.02em}
+  header span{font-size:.8rem;color:var(--muted);margin-left:auto;
+    background:var(--card2);padding:4px 10px;border-radius:20px;border:1px solid var(--border)}
+
+  /* ── layout ── */
+  .container{max-width:1300px;margin:0 auto;padding:28px 24px}
+  .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  @media(max-width:860px){.grid-2{grid-template-columns:1fr}}
+
+  /* ── card ── */
+  .card{
+    background:var(--card);border:1px solid var(--border);
+    border-radius:14px;padding:22px;
+  }
+  .card-title{
+    font-size:.7rem;font-weight:700;letter-spacing:.12em;
+    color:var(--accent);text-transform:uppercase;margin-bottom:14px;
+    display:flex;align-items:center;gap:8px;
+  }
+  .card-title .dot{width:7px;height:7px;border-radius:50%;background:var(--accent)}
+
+  /* ── drop zone ── */
+  .dropzone{
+    border:2px dashed var(--border);border-radius:10px;
+    padding:28px;text-align:center;cursor:pointer;
+    transition:border-color .2s,background .2s;margin-bottom:14px;
+  }
+  .dropzone:hover,.dropzone.over{border-color:var(--accent);background:rgba(124,106,255,.05)}
+  .dropzone .icon{font-size:2rem;margin-bottom:8px}
+  .dropzone p{color:var(--muted);font-size:.85rem}
+  .dropzone strong{color:var(--accent)}
+  #file-input{display:none}
+  #file-name{font-size:.8rem;color:var(--accent2);margin-top:6px;min-height:16px}
+
+  textarea{
+    width:100%;background:var(--card2);border:1px solid var(--border);
+    border-radius:8px;padding:12px;color:var(--text);font-size:.85rem;
+    resize:vertical;font-family:inherit;line-height:1.6;
+    transition:border-color .2s;
+  }
+  textarea:focus{outline:none;border-color:var(--accent)}
+  textarea::placeholder{color:var(--muted)}
+
+  /* ── presets ── */
+  .presets{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+  .preset-btn{
+    background:var(--card2);border:1px solid var(--border);
+    border-radius:20px;padding:5px 14px;font-size:.75rem;
+    color:var(--muted);cursor:pointer;transition:all .2s;
+  }
+  .preset-btn:hover{border-color:var(--accent);color:var(--accent)}
+
+  /* ── analyze button ── */
+  .analyze-btn{
+    width:100%;margin-top:22px;padding:16px;
+    background:linear-gradient(90deg,var(--accent),var(--accent3));
+    border:none;border-radius:12px;color:#fff;
+    font-size:1rem;font-weight:700;letter-spacing:.03em;
+    cursor:pointer;transition:opacity .2s,transform .1s;
+    display:flex;align-items:center;justify-content:center;gap:10px;
+  }
+  .analyze-btn:hover{opacity:.9}
+  .analyze-btn:active{transform:scale(.99)}
+  .analyze-btn:disabled{opacity:.5;cursor:not-allowed}
+
+  /* ── error ── */
+  .error-box{
+    background:rgba(255,77,109,.1);border:1px solid var(--red);
+    border-radius:10px;padding:14px 18px;color:var(--red);
+    font-size:.85rem;margin-top:18px;display:none;
+  }
+
+  /* ── loading ── */
+  .loading{display:none;text-align:center;padding:40px;color:var(--muted);font-size:.9rem}
+  .spinner{
+    width:36px;height:36px;border:3px solid var(--border);
+    border-top-color:var(--accent);border-radius:50%;
+    animation:spin .7s linear infinite;margin:0 auto 14px;
+  }
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* ── results ── */
+  #results{display:none;margin-top:28px}
+
+  /* ── score ring ── */
+  .score-row{display:flex;gap:16px;margin-bottom:20px;flex-wrap:wrap}
+  .score-card{
+    flex:1;min-width:160px;background:var(--card);
+    border:1px solid var(--border);border-radius:14px;
+    padding:20px;text-align:center;
+  }
+  .score-ring{position:relative;width:90px;height:90px;margin:0 auto 10px}
+  .score-ring svg{transform:rotate(-90deg)}
+  .score-ring .val{
+    position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+    font-size:1.35rem;font-weight:800;
+  }
+  .score-label{font-size:.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+
+  /* ── ATS breakdown ── */
+  .ats-break{margin-top:16px}
+  .ats-row{margin-bottom:8px}
+  .ats-row-header{display:flex;justify-content:space-between;font-size:.75rem;margin-bottom:3px}
+  .ats-row-header span:last-child{color:var(--muted)}
+  .bar-track{background:var(--card2);border-radius:4px;height:6px;overflow:hidden}
+  .bar-fill{height:100%;border-radius:4px;transition:width .8s cubic-bezier(.4,0,.2,1)}
+
+  /* ── skills tabs ── */
+  .tabs{display:flex;gap:4px;margin-bottom:14px;flex-wrap:wrap}
+  .tab{
+    padding:5px 14px;border-radius:20px;font-size:.75rem;
+    cursor:pointer;border:1px solid var(--border);
+    background:transparent;color:var(--muted);transition:all .2s;
+  }
+  .tab.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .skill-cloud{display:flex;flex-wrap:wrap;gap:7px;min-height:40px}
+  .skill-tag{
+    padding:4px 12px;border-radius:20px;font-size:.75rem;
+    background:var(--card2);border:1px solid var(--border);color:var(--text);
+  }
+  .skill-tag.matched{border-color:var(--green);color:var(--green);background:rgba(6,214,160,.08)}
+  .skill-tag.missing{border-color:var(--red);color:var(--red);background:rgba(255,77,109,.08)}
+
+  /* ── roles ── */
+  .role-grid{display:grid;gap:10px}
+  .role-card{
+    background:var(--card2);border:1px solid var(--border);
+    border-radius:10px;padding:14px 16px;
+    display:flex;align-items:center;gap:14px;
+  }
+  .role-rank{
+    width:28px;height:28px;border-radius:50%;
+    background:linear-gradient(135deg,var(--accent),var(--accent3));
+    display:flex;align-items:center;justify-content:center;
+    font-size:.75rem;font-weight:700;flex-shrink:0;
+  }
+  .role-info{flex:1}
+  .role-info h4{font-size:.9rem;font-weight:600;margin-bottom:2px}
+  .role-info p{font-size:.72rem;color:var(--muted)}
+  .role-score-bar{width:120px}
+  .role-score-val{font-size:.85rem;font-weight:700;text-align:right;margin-bottom:3px}
+
+  /* ── insights ── */
+  .insight{
+    padding:12px 14px;border-radius:10px;
+    font-size:.82rem;line-height:1.55;margin-bottom:8px;
+    display:flex;gap:10px;align-items:flex-start;
+  }
+  .insight.strength{background:rgba(6,214,160,.08);border:1px solid rgba(6,214,160,.25)}
+  .insight.gap{background:rgba(255,77,109,.08);border:1px solid rgba(255,77,109,.25)}
+  .insight.warning{background:rgba(255,179,71,.08);border:1px solid rgba(255,179,71,.25)}
+  .insight.info{background:rgba(124,106,255,.08);border:1px solid rgba(124,106,255,.25)}
+  .insight-icon{font-size:1rem;flex-shrink:0;margin-top:1px}
+
+  /* ── section header ── */
+  .section-h{
+    font-size:.7rem;font-weight:700;letter-spacing:.12em;
+    color:var(--accent);text-transform:uppercase;margin-bottom:12px;
+    display:flex;align-items:center;gap:8px;
+  }
+  .section-h::after{content:'';flex:1;height:1px;background:var(--border)}
+
+  /* ── divider ── */
+  hr{border:none;border-top:1px solid var(--border);margin:20px 0}
+
+  .empty{color:var(--muted);font-size:.82rem;padding:10px 0}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🧠</div>
+  <h1>Resume Analyzer</h1>
+  <span>AI-Powered Job Matching</span>
+</header>
+
+<div class="container">
+  <div class="grid-2">
+
+    <!-- LEFT: Resume Input -->
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>Your Resume</div>
+
+      <div class="dropzone" id="dropzone" onclick="document.getElementById('file-input').click()">
+        <div class="icon">📄</div>
+        <p>Drag & drop or <strong>click to upload</strong></p>
+        <p style="font-size:.75rem;margin-top:4px">PDF · DOCX · TXT — max 5 MB</p>
+        <div id="file-name"></div>
+      </div>
+      <input type="file" id="file-input" accept=".pdf,.docx,.txt"/>
+
+      <div style="text-align:center;color:var(--muted);font-size:.8rem;margin:10px 0">— or paste text below —</div>
+
+      <textarea id="resume-text" rows="9"
+        placeholder="Paste your resume text here...&#10;&#10;Example:&#10;John Doe | john@email.com | +91-9876543210&#10;linkedin.com/in/johndoe&#10;&#10;Skills: Python, Machine Learning, SQL, Docker..."></textarea>
+    </div>
+
+    <!-- RIGHT: Job Description -->
+    <div class="card">
+      <div class="card-title"><span class="dot" style="background:var(--accent2)"></span>Job Description</div>
+
+      <textarea id="jd-text" rows="13"
+        placeholder="Paste the job description here, or click a quick preset below...&#10;&#10;Include required skills, responsibilities, and qualifications for best matching results."></textarea>
+
+      <div class="card-title" style="margin-top:16px">
+        <span class="dot" style="background:var(--accent3)"></span>Quick Role Presets
+      </div>
+      <div class="presets" id="presets"></div>
+    </div>
+  </div>
+
+  <!-- Analyze Button -->
+  <button class="analyze-btn" id="analyze-btn" onclick="analyze()">
+    🔍 Analyze Resume &amp; Match Jobs
+  </button>
+
+  <div class="error-box" id="error-box"></div>
+
+  <div class="loading" id="loading">
+    <div class="spinner"></div>
+    Analyzing your resume with NLP engine…
+  </div>
+
+  <!-- RESULTS -->
+  <div id="results">
+
+    <!-- Scores row -->
+    <div class="score-row" id="score-row"></div>
+
+    <div class="grid-2">
+
+      <!-- Skills panel -->
+      <div class="card">
+        <div class="section-h">Extracted Skills</div>
+        <div class="tabs">
+          <button class="tab active" onclick="showTab('all',this)">All</button>
+          <button class="tab" onclick="showTab('matched',this)">✅ Matched</button>
+          <button class="tab" onclick="showTab('missing',this)">❌ Missing</button>
+        </div>
+        <div class="skill-cloud" id="skill-cloud"></div>
+
+        <hr/>
+        <div class="section-h">By Category</div>
+        <div id="skill-cats"></div>
+      </div>
+
+      <!-- ATS + Insights -->
+      <div>
+        <div class="card" style="margin-bottom:16px">
+          <div class="section-h">ATS Score Breakdown</div>
+          <div class="ats-break" id="ats-break"></div>
+        </div>
+
+        <div class="card">
+          <div class="section-h">AI Insights</div>
+          <div id="insights-panel"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top Job Matches -->
+    <div class="card" style="margin-top:20px">
+      <div class="section-h">Top Job Role Matches</div>
+      <div class="role-grid" id="role-grid"></div>
+    </div>
+
+  </div><!-- /results -->
+</div><!-- /container -->
+
+<script>
+// ── presets ──────────────────────────────────────────────────────────────────
+const PRESETS = {
+  "Software Engineer":
+`We are looking for a Software Engineer with strong skills in Python or Java,
+REST API design, SQL databases, Git, and Docker. Experience with microservices
+and system design is a plus. You should write clean, testable code and thrive
+in an Agile environment. 2+ years of experience preferred.`,
+
+  "Data Scientist":
+`We need a Data Scientist skilled in Python, machine learning, pandas, NumPy,
+scikit-learn, and SQL. You should have hands-on experience with deep learning
+frameworks (TensorFlow or PyTorch), statistical modelling, and data visualization.
+Experience with NLP or computer vision is a bonus. 2+ years required.`,
+
+  "Product Manager":
+`Looking for a Product Manager with experience in Agile/Scrum, stakeholder management,
+roadmap planning, and data-driven decision making. Familiarity with Jira, strong
+communication and leadership skills, and the ability to work cross-functionally
+are essential. 3+ years in product management preferred.`,
+
+  "DevOps Engineer":
+`We are hiring a DevOps Engineer proficient in Docker, Kubernetes, AWS or GCP,
+CI/CD pipelines (Jenkins / GitHub Actions), Terraform, and Linux administration.
+Experience with monitoring tools (Prometheus, Grafana) and shell scripting is required.
+3+ years in DevOps or SRE roles.`,
+
+  "ML Engineer":
+`Seeking an ML Engineer to build and deploy machine learning models at scale.
+Skills required: Python, TensorFlow or PyTorch, Docker, Kubernetes, REST API,
+feature engineering, and experience with cloud platforms (AWS/GCP).
+Familiarity with MLflow or similar MLOps tools is a plus.`,
+
+  "Frontend Dev":
+`We are looking for a Frontend Developer with expertise in React, TypeScript,
+CSS, REST APIs, and Git. Experience with Next.js, unit testing, and responsive
+design is preferred. You should write accessible, performant UI code and
+collaborate closely with designers and backend engineers.`,
+};
+
+const presetsEl = document.getElementById("presets");
+Object.keys(PRESETS).forEach(name => {
+  const b = document.createElement("button");
+  b.className = "preset-btn"; b.textContent = name;
+  b.onclick = () => { document.getElementById("jd-text").value = PRESETS[name].trim(); };
+  presetsEl.appendChild(b);
+});
+
+// ── file drop ────────────────────────────────────────────────────────────────
+let selectedFile = null;
+const dz = document.getElementById("dropzone");
+dz.addEventListener("dragover", e => { e.preventDefault(); dz.classList.add("over"); });
+dz.addEventListener("dragleave", () => dz.classList.remove("over"));
+dz.addEventListener("drop", e => {
+  e.preventDefault(); dz.classList.remove("over");
+  handleFile(e.dataTransfer.files[0]);
+});
+document.getElementById("file-input").onchange = e => handleFile(e.target.files[0]);
+
+function handleFile(f) {
+  if (!f) return;
+  selectedFile = f;
+  document.getElementById("file-name").textContent = "📎 " + f.name;
+  document.getElementById("resume-text").value = "";
+}
+
+// ── skill tab state ──────────────────────────────────────────────────────────
+let skillData = {all:[], matched:[], missing:[]};
+
+function showTab(type, btn) {
+  document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+  btn.classList.add("active");
+  renderCloud(skillData[type] || [], type);
+}
+
+function renderCloud(skills, type) {
+  const el = document.getElementById("skill-cloud");
+  if (!skills.length) { el.innerHTML = '<span class="empty">None found.</span>'; return; }
+  el.innerHTML = skills.map(s =>
+    `<span class="skill-tag ${type === 'matched' ? 'matched' : type === 'missing' ? 'missing' : ''}">${s}</span>`
+  ).join("");
+}
+
+// ── score ring SVG ───────────────────────────────────────────────────────────
+function scoreRing(score, color, label) {
+  const r = 38, c = 2*Math.PI*r;
+  const dash = (score/100)*c;
+  return `
+  <div class="score-card">
+    <div class="score-ring">
+      <svg width="90" height="90" viewBox="0 0 90 90">
+        <circle cx="45" cy="45" r="${r}" fill="none" stroke="#1c2333" stroke-width="7"/>
+        <circle cx="45" cy="45" r="${r}" fill="none" stroke="${color}" stroke-width="7"
+          stroke-dasharray="${dash} ${c}" stroke-linecap="round"/>
+      </svg>
+      <div class="val" style="color:${color}">${score}%</div>
+    </div>
+    <div class="score-label">${label}</div>
+  </div>`;
+}
+
+// ── analyze ──────────────────────────────────────────────────────────────────
+async function analyze() {
+  const resumeText = document.getElementById("resume-text").value.trim();
+  const jdText     = document.getElementById("jd-text").value.trim();
+  const errBox     = document.getElementById("error-box");
+
+  errBox.style.display = "none";
+
+  if (!selectedFile && !resumeText) {
+    errBox.textContent = "Please upload a resume file or paste resume text.";
+    errBox.style.display = "block"; return;
+  }
+
+  document.getElementById("analyze-btn").disabled = true;
+  document.getElementById("loading").style.display = "block";
+  document.getElementById("results").style.display  = "none";
+
+  try {
+    const fd = new FormData();
+    if (selectedFile) fd.append("resume_file", selectedFile);
+    else              fd.append("resume_text",  resumeText);
+    fd.append("jd_text", jdText);
+
+    const res  = await fetch("/analyze", { method:"POST", body:fd });
+    const data = await res.json();
+
+    if (data.error) throw new Error(data.error);
+    render(data);
+
+  } catch(e) {
+    errBox.textContent = "Error: " + e.message;
+    errBox.style.display = "block";
+  } finally {
+    document.getElementById("analyze-btn").disabled = false;
+    document.getElementById("loading").style.display = "none";
+  }
+}
+
+// ── render results ────────────────────────────────────────────────────────────
+function render(d) {
+  // Scores
+  const matchColor = d.match_score >= 70 ? "#06d6a0" : d.match_score >= 40 ? "#ffb347" : "#ff4d6d";
+  const atsColor   = d.ats_score   >= 70 ? "#06d6a0" : d.ats_score   >= 40 ? "#ffb347" : "#ff4d6d";
+  document.getElementById("score-row").innerHTML =
+    scoreRing(d.match_score, matchColor, "Job Match Score") +
+    scoreRing(d.ats_score,   atsColor,   "ATS Score") +
+    `<div class="score-card">
+       <div style="font-size:2rem;margin-bottom:8px">🎯</div>
+       <div style="font-size:1.4rem;font-weight:800;color:#7c6aff">${d.resume_skills.length}</div>
+       <div class="score-label">Skills Found</div>
+     </div>
+     <div class="score-card">
+       <div style="font-size:2rem;margin-bottom:8px">📝</div>
+       <div style="font-size:1.4rem;font-weight:800;color:#ff6b9d">${d.resume_word_count}</div>
+       <div class="score-label">Word Count</div>
+     </div>`;
+
+  // Skill tabs
+  skillData = { all: d.resume_skills, matched: d.matched_skills, missing: d.missing_skills };
+  renderCloud(skillData.all, "all");
+
+  // Category breakdown
+  const cats = d.categorised_skills || {};
+  const catEl = document.getElementById("skill-cats");
+  if (Object.keys(cats).length === 0) {
+    catEl.innerHTML = '<span class="empty">No categories detected.</span>';
+  } else {
+    catEl.innerHTML = Object.entries(cats).map(([cat, skills]) =>
+      `<div style="margin-bottom:10px">
+        <div style="font-size:.7rem;color:var(--muted);margin-bottom:5px">${cat}</div>
+        <div style="display:flex;flex-wrap:wrap;gap:5px">
+          ${skills.map(s=>`<span class="skill-tag">${s}</span>`).join("")}
+        </div>
+       </div>`
+    ).join("");
+  }
+
+  // ATS breakdown
+  const atsEl = document.getElementById("ats-break");
+  const colors = ["#7c6aff","#06d6a0","#ffb347","#ff6b9d","#56cfe1","#c77dff","#80ffdb"];
+  atsEl.innerHTML = Object.entries(d.ats_breakdown).map(([key, val], i) => {
+    const pct = Math.round((val.score / val.max) * 100);
+    return `
+    <div class="ats-row">
+      <div class="ats-row-header">
+        <span>${key}</span>
+        <span>${val.score} / ${val.max}</span>
+      </div>
+      <div class="bar-track">
+        <div class="bar-fill" style="width:${pct}%;background:${colors[i%colors.length]}"></div>
+      </div>
+    </div>`;
+  }).join("");
+
+  // Insights
+  const icons = {strength:"✅", gap:"❌", warning:"⚠️", info:"💡"};
+  document.getElementById("insights-panel").innerHTML =
+    (d.insights||[]).map(ins =>
+      `<div class="insight ${ins.type}">
+        <span class="insight-icon">${icons[ins.type]||"•"}</span>
+        <span>${ins.text}</span>
+       </div>`
+    ).join("");
+
+  // Top roles
+  const roleColors = ["#7c6aff","#06d6a0","#ffb347","#ff6b9d","#56cfe1"];
+  document.getElementById("role-grid").innerHTML =
+    (d.top_roles||[]).map((r,i) => `
+    <div class="role-card">
+      <div class="role-rank">${i+1}</div>
+      <div class="role-info">
+        <h4>${r.role}</h4>
+        <p>${r.domain} · ${r.matched}/${r.total} skills matched</p>
+      </div>
+      <div class="role-score-bar">
+        <div class="role-score-val" style="color:${roleColors[i]}">${r.score}%</div>
+        <div class="bar-track">
+          <div class="bar-fill" style="width:${r.score}%;background:${roleColors[i]}"></div>
+        </div>
+      </div>
+    </div>`).join("");
+
+  document.getElementById("results").style.display = "block";
+  document.getElementById("results").scrollIntoView({behavior:"smooth",block:"start"});
+}
+</script>
+</body>
+</html>
